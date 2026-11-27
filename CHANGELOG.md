@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.2.10] - unreleased
+
+### Fixed
+- CMS widget (bind mode): the automatic submit carries the button the widget is bound to (`bind_to`), not the form's first submit button.
+- No deprecation notice on PHP 8.5 (`curl_close()` is only called on PHP 7).
+
 ## [1.2.9] - 2026-11-27
 
 ### Fixed

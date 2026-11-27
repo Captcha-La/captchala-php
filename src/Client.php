@@ -623,7 +623,9 @@ class Client
         $response = curl_exec($ch);
         $error = curl_error($ch);
         $status = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
-        curl_close($ch);
+        if (PHP_VERSION_ID < 80000) {
+            curl_close($ch); // a no-op since PHP 8.0, deprecated in 8.5
+        }
 
         if ($error || $response === false || $status === 0) {
             return null;

@@ -224,6 +224,7 @@ final class Widget
             .         'var t=el.getAttribute("data-theme");'
             .         'if(t){if(t.charAt(0)==="{"){try{cfg.theme=JSON.parse(t);}catch(e){cfg.theme=t;}}else{cfg.theme=t;}}'
             .         'var form=el.closest?el.closest("form"):null;'
+            .         'var boundBtn=null;'
             .         'var hidden=form?form.querySelector(\'input[name="captchala_token"]\'):null;'
             .         'if(!hidden){if(form){'
             .             'hidden=document.createElement("input");'
@@ -239,7 +240,7 @@ final class Widget
             // form.submit() does not send the clicked submit button, and some
             // forms (e.g. WooCommerce login / register) only act when its
             // name is present. Carry the button's name/value as a hidden field.
-            .                 'var sb=findSubmit(form);'
+            .                 'var sb=boundBtn||findSubmit(form);'
             .                 'if(sb){if(sb.name){if(!form.querySelector("input[data-captchala-submitter]")){'
             .                     'var hs=document.createElement("input");'
             .                     'hs.type="hidden"; hs.name=sb.name; hs.value=sb.value||"";'
@@ -277,8 +278,8 @@ final class Widget
             .         '});'
             .         'var bindSel=el.getAttribute("data-bind-to");'
             .         'if(product==="bind"){'
-            .             'if(bindSel){inst.bindTo(bindSel);}'
-            .             'else{var btn=findSubmit(form); if(btn){inst.bindTo(btn);} else{inst.appendTo("#"+id);}}'
+            .             'if(bindSel){try{boundBtn=document.querySelector(bindSel);}catch(e){boundBtn=null;} inst.bindTo(bindSel);}'
+            .             'else{var btn=findSubmit(form); if(btn){boundBtn=btn; inst.bindTo(btn);} else{inst.appendTo("#"+id);}}'
             .         '}else{'
             .             'inst.appendTo("#"+id);'
             .         '}'
