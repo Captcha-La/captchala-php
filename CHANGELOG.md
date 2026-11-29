@@ -18,9 +18,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [1.2.8] - 2026-11-27
 
-### Changed
-- Validation, token issuing and moderation always use the CaptchaLa API endpoints (`https://verify.captcha.la`; offline tokens keep using the backup service).
-
 ## [1.2.7] - 2026-11-27
 
 ### Changed
@@ -121,15 +118,15 @@ so Packagist pinned the pre-fix commit). Same code; use 1.2.4.
 
 ### Added
 - `Client::issueServerToken(action, bindingIp?, ttl?, maxUses?, bindUid?): IssueResult` —
-  mints a one-time `sct_` server token via `POST /v1/server/challenge/issue`.
+  mints a one-time `sct_` server token.
   Hand the returned token to the browser SDK via the `serverToken` prop for
   the recommended production flow (single-use, action-scoped, optionally
   IP/UID-bound).
 - `Client::moderationCheck(input, userId?): ModerationResult` — multi-modal
-  content moderation (`POST /v1/moderation/check`). `input` is an array of
+  content moderation. `input` is an array of
   `{type:text|image_url, ...}` items in OpenAI-compatible format.
 - `Client::moderationText(text, userId?): ModerationResult` — convenience
-  wrapper for plain-text moderation (`POST /v1/moderation/text`).
+  wrapper for plain-text moderation.
 - New result classes `IssueResult` and `ModerationResult` mirror the
   `ValidateResult` shape — explicit getters, `toArray()`, error/message
   surfacing.
