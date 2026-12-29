@@ -48,7 +48,7 @@ if ($result->isValid()) {
 - `$appSecret` - 应用 Secret（在控制台获取）
 - `$timeout` - 请求超时时间（秒），默认 5 秒
 
-### `Client::validate(string $token, bool $keepToken = false, ?string $clientIp = null): ValidateResult`
+### `Client::validate(string $token, bool $keepToken = false, ?string $clientIp = null, array $identity = []): ValidateResult`
 
 验证 Token。
 
@@ -100,7 +100,7 @@ if ($result->isValid() && $result->getUid() !== $expectedUserId) {
 }
 ```
 
-### `Client::issueServerToken(string $action, ?string $bindingIp = null, ?int $ttl = null, ?int $maxUses = null, ?string $bindUid = null): IssueResult`
+### `Client::issueServerToken(string $action, ?string $bindingIp = null, ?int $ttl = null, ?int $maxUses = null, ?string $bindUid = null, array $identity = []): IssueResult`
 
 签发一次性 `sct_` server token。把返回的 token 下发给前端, 浏览器作为
 `serverToken` prop 传给组件 — 单次消费, 绑定 action, 可选绑定 IP / UID。
@@ -127,6 +127,23 @@ return ['server_token' => $issue->getToken()];   // 下发给浏览器
 | `getIssuedAt()` | ?int | Unix 时间戳（秒） |
 | `getError()` | ?string | 错误码 |
 | `getMessage()` | ?string | 错误描述 |
+
+### 终端用户身份
+
+如果你的服务器知道用户是谁，可以传入用户 ID、登录名、邮箱、手机号（带国家码）和场景（`login`、`register`、`sms`、`payment`）。频率限制、名单和规则就能按用户生效，而不只是按 IP。字段都是可选的；不要传浏览器或 App 自己上报的值。
+
+```php
+$user = ['uid' => $u->id, 'account' => $u->login, 'email' => $u->email, 'phone' => $u->phone, 'scene' => 'login'];
+
+$issue  = $client->issueServerToken('login', $ip, identity: $user);
+$result = $client->validate($token, false, $ip, $user);
+
+if (!$result->isValid() || $result->hasBindingMismatch()) {
+    // reject
+}
+```
+
+不一致不会让 token 失效。如果 token 不能被其他用户使用，请自行拒绝请求。
 
 ### `Client::moderationCheck(array $input, ?string $userId = null): ModerationResult`
 

@@ -535,6 +535,34 @@ class ClientTest extends TestCase
         $this->assertContains('X-App-Key: k', $captured['headers']);
     }
 
+    public function testIdentityFieldsAreSentAndComparedBack(): void
+    {
+        $client = new Client('k', 's');
+        $bodies = [];
+        $client->setTransport(function (string $url, array $body, array $headers) use (&$bodies) {
+            $bodies[] = $body;
+            return isset($body['action'])
+                ? ['code' => 0, 'data' => ['server_token' => 'sct_x']]
+                : ['code' => 0, 'data' => ['valid' => true, 'uid' => '42',
+                    'binding' => ['uid' => '42', 'account' => null, 'email' => 'a@b.example', 'phone' => null, 'scene' => 'login'],
+                    'binding_match' => ['uid' => true, 'email' => false]]];
+        });
+        $id = ['uid' => 42, 'account' => 'alice', 'email' => 'a@b.example', 'phone' => '+8613800138000', 'scene' => 'login', 'other' => 'x', 'nothing' => ''];
+        $client->issueServerToken('login', null, null, null, null, $id);
+        $client->issueServerToken('login', bindUid: 'first', identity: $id);
+        $r = $client->validate('pt_abc', false, '1.2.3.4', $id);
+        $want = ['bind_uid' => '42', 'bind_account' => 'alice', 'bind_email' => 'a@b.example', 'bind_phone' => '+8613800138000', 'scene' => 'login'];
+        $this->assertSame(['action' => 'login'] + $want, $bodies[0]);
+        $this->assertSame('first', $bodies[1]['bind_uid']);
+        $this->assertSame(['pass_token' => 'pt_abc', 'keep_token' => false, 'client_ip' => '1.2.3.4'] + $want, $bodies[2]);
+        $this->assertTrue($r->isValid());
+        $this->assertSame(['uid' => '42', 'email' => 'a@b.example', 'scene' => 'login'], $r->getBinding());
+        $this->assertSame(['uid' => true, 'email' => false], $r->getBindingMatch());
+        $this->assertTrue($r->hasBindingMismatch());
+        $client->validate('pt_abc');
+        $this->assertSame(['pass_token' => 'pt_abc', 'keep_token' => false], $bodies[3]);
+    }
+
     public function testIssueServerTokenOmitsOptionalParams(): void
     {
         $client = new Client('k', 's');

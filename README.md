@@ -49,7 +49,7 @@ Create a client instance.
 - `$appSecret` - App Secret (from dashboard)
 - `$timeout` - Request timeout in seconds (default: 5)
 
-### `Client::validate(string $token, bool $keepToken = false, ?string $clientIp = null): ValidateResult`
+### `Client::validate(string $token, bool $keepToken = false, ?string $clientIp = null, array $identity = []): ValidateResult`
 
 Validate a token.
 
@@ -110,7 +110,7 @@ if ($result->isValid() && $result->getUid() !== $expectedUserId) {
 }
 ```
 
-### `Client::issueServerToken(string $action, ?string $bindingIp = null, ?int $ttl = null, ?int $maxUses = null, ?string $bindUid = null): IssueResult`
+### `Client::issueServerToken(string $action, ?string $bindingIp = null, ?int $ttl = null, ?int $maxUses = null, ?string $bindUid = null, array $identity = []): IssueResult`
 
 Mint a one-time `sct_` server token. Hand the returned token to the browser
 SDK via the `serverToken` prop — single-use, action-scoped, optionally
@@ -138,6 +138,23 @@ return ['server_token' => $issue->getToken()];   // hand to browser
 | `getIssuedAt()` | ?int | Unix timestamp (seconds) |
 | `getError()` | ?string | Error code |
 | `getMessage()` | ?string | Human-readable error message |
+
+### End-user identity
+
+If your server knows who the user is, send the user ID, login name, e-mail, phone number (with country code) and scene (`login`, `register`, `sms`, `payment`). Limits, lists and rules then work per user, not only per IP. All fields are optional; never pass values reported by the browser or app.
+
+```php
+$user = ['uid' => $u->id, 'account' => $u->login, 'email' => $u->email, 'phone' => $u->phone, 'scene' => 'login'];
+
+$issue  = $client->issueServerToken('login', $ip, identity: $user);
+$result = $client->validate($token, false, $ip, $user);
+
+if (!$result->isValid() || $result->hasBindingMismatch()) {
+    // reject
+}
+```
+
+A mismatch does not make the token invalid. Reject the request yourself if a token must not be used by another user.
 
 ### `Client::moderationCheck(array $input, ?string $userId = null): ModerationResult`
 

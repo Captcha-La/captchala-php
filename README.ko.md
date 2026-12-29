@@ -49,7 +49,7 @@ if ($result->isValid()) {
 - `$appSecret` - App Secret (대시보드에서 발급)
 - `$timeout` - 요청 타임아웃(초, 기본값: 5)
 
-### `Client::validate(string $token, bool $keepToken = false, ?string $clientIp = null): ValidateResult`
+### `Client::validate(string $token, bool $keepToken = false, ?string $clientIp = null, array $identity = []): ValidateResult`
 
 토큰을 검증합니다.
 
@@ -110,7 +110,7 @@ if ($result->isValid() && $result->getUid() !== $expectedUserId) {
 }
 ```
 
-### `Client::issueServerToken(string $action, ?string $bindingIp = null, ?int $ttl = null, ?int $maxUses = null, ?string $bindUid = null): IssueResult`
+### `Client::issueServerToken(string $action, ?string $bindingIp = null, ?int $ttl = null, ?int $maxUses = null, ?string $bindUid = null, array $identity = []): IssueResult`
 
 일회용 `sct_` server token을 발급합니다. 반환된 토큰은 브라우저 SDK의 `serverToken`
 prop으로 전달하세요. 한 번만 사용할 수 있고, 액션 단위로 범위가 지정되며, 선택적으로
@@ -138,6 +138,23 @@ return ['server_token' => $issue->getToken()];   // hand to browser
 | `getIssuedAt()` | ?int | Unix 타임스탬프(초) |
 | `getError()` | ?string | 오류 코드 |
 | `getMessage()` | ?string | 사람이 읽을 수 있는 오류 메시지 |
+
+### 최종 사용자 정보
+
+서버가 사용자를 알고 있다면 사용자 ID, 로그인 이름, 이메일, 전화번호(국가 번호 포함), 장면(`login`, `register`, `sms`, `payment`)을 보낼 수 있습니다. 그러면 제한, 목록, 규칙이 IP뿐 아니라 사용자 단위로도 적용됩니다. 모든 필드는 선택 사항이며, 브라우저나 앱이 보고한 값은 전달하지 마세요.
+
+```php
+$user = ['uid' => $u->id, 'account' => $u->login, 'email' => $u->email, 'phone' => $u->phone, 'scene' => 'login'];
+
+$issue  = $client->issueServerToken('login', $ip, identity: $user);
+$result = $client->validate($token, false, $ip, $user);
+
+if (!$result->isValid() || $result->hasBindingMismatch()) {
+    // reject
+}
+```
+
+일치하지 않아도 토큰은 무효가 되지 않습니다. 다른 사용자가 토큰을 쓰면 안 되는 경우 요청을 직접 거부하세요.
 
 ### `Client::moderationCheck(array $input, ?string $userId = null): ModerationResult`
 

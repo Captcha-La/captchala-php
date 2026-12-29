@@ -22,9 +22,15 @@ class ValidateResult
     private ?string $userIp;
     /** @var array<string,mixed> */
     private array $captchaArgs;
+    /** @var array<string,string> */
+    private array $binding;
+    /** @var array<string,bool> */
+    private array $bindingMatch;
 
     /**
      * @param array<string,mixed> $captchaArgs
+     * @param array<string,string> $binding
+     * @param array<string,bool> $bindingMatch
      */
     public function __construct(
         bool $valid,
@@ -38,7 +44,9 @@ class ValidateResult
         bool $degraded = false,
         ?string $degradedReason = null,
         ?string $userIp = null,
-        array $captchaArgs = []
+        array $captchaArgs = [],
+        array $binding = [],
+        array $bindingMatch = []
     ) {
         $this->valid = $valid;
         $this->offline = $offline;
@@ -52,6 +60,8 @@ class ValidateResult
         $this->degradedReason = $degradedReason;
         $this->userIp = $userIp;
         $this->captchaArgs = $captchaArgs;
+        $this->binding = $binding;
+        $this->bindingMatch = $bindingMatch;
     }
 
     /**
@@ -122,6 +132,36 @@ class ValidateResult
     }
 
     /**
+     * The end-user identity bound when the server_token was issued: uid, account, email, phone, scene
+     * (only the fields that were bound).
+     *
+     * @return array<string,string>
+     */
+    public function getBinding(): array
+    {
+        return $this->binding;
+    }
+
+    /**
+     * One flag per field sent both at issue and at validate, e.g. ['uid' => true, 'email' => false].
+     *
+     * @return array<string,bool>
+     */
+    public function getBindingMatch(): array
+    {
+        return $this->bindingMatch;
+    }
+
+    /**
+     * Whether the token was issued for another user than the one passed to validate().
+     * isValid() stays true; reject the request yourself if it matters.
+     */
+    public function hasBindingMismatch(): bool
+    {
+        return in_array(false, $this->bindingMatch, true);
+    }
+
+    /**
      * Whether this token was issued under service degradation (dg_ prefix).
      *
      * Degraded tokens are ALWAYS invalid (isValid() === false). They are issued
@@ -188,6 +228,8 @@ class ValidateResult
             'degraded_reason' => $this->degradedReason,
             'user_ip' => $this->userIp,
             'captcha_args' => $this->captchaArgs,
+            'binding' => $this->binding,
+            'binding_match' => $this->bindingMatch,
         ];
     }
 }

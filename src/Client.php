@@ -148,9 +148,13 @@ class Client
      * @param string|null $clientIp End-user IP for bind_ip verification. If the pass_token
      *                              was issued with bind_ip, pass the real user IP here so the
      *                              backend can verify it. Pass null to skip.
+     * @param array{uid?:string|int,account?:string,email?:string,phone?:string,scene?:string} $identity
+     *                              Your end user as your server knows them (all keys optional). Compared with the
+     *                              identity bound at issue, see ValidateResult::hasBindingMismatch(). Never pass
+     *                              values reported by the browser or app.
      * @return ValidateResult
      */
-    public function validate(string $token, bool $keepToken = false, ?string $clientIp = null): ValidateResult
+    public function validate(string $token, bool $keepToken = false, ?string $clientIp = null, array $identity = []): ValidateResult
     {
         // Empty token
         if (empty($token)) {
@@ -187,6 +191,7 @@ class Client
         if ($clientIp !== null && $clientIp !== '') {
             $body['client_ip'] = $clientIp;
         }
+        $body += self::identityFields($identity);
 
         $response = $this->request($apiUrl, $body);
 
@@ -210,6 +215,8 @@ class Client
                 // top-level user_ip too for forward/backward tolerance.
                 userIp: self::extractUserIp($data),
                 captchaArgs: isset($data['captcha_args']) && is_array($data['captcha_args']) ? $data['captcha_args'] : [],
+                binding: isset($data['binding']) && is_array($data['binding']) ? array_filter($data['binding'], 'is_string') : [],
+                bindingMatch: isset($data['binding_match']) && is_array($data['binding_match']) ? array_filter($data['binding_match'], 'is_bool') : [],
             );
         }
 
@@ -417,6 +424,24 @@ class Client
     }
 
     /**
+     * The request fields of an end-user identity; empty and unknown keys are left out.
+     *
+     * @param array<string,mixed> $identity
+     * @return array<string,string>
+     */
+    private static function identityFields(array $identity): array
+    {
+        $out = [];
+        foreach (['uid' => 'bind_uid', 'account' => 'bind_account', 'email' => 'bind_email', 'phone' => 'bind_phone', 'scene' => 'scene'] as $key => $field) {
+            $value = $identity[$key] ?? null;
+            if ((is_string($value) || is_int($value)) && (string)$value !== '') {
+                $out[$field] = (string)$value;
+            }
+        }
+        return $out;
+    }
+
+    /**
      * Issue a one-time server_token for the given action.
      *
      * Hand the returned `sct_<hex>` token to the browser SDK via the
@@ -432,13 +457,17 @@ class Client
      *                                for verification.
      * @param string|null $bindUid    User ID to bind. Pair with ValidateResult::getUid()
      *                                on the verify side to confirm the same user.
+     * @param array{uid?:string|int,account?:string,email?:string,phone?:string,scene?:string} $identity
+     *                                Your end user (all keys optional): login name, e-mail, phone number with
+     *                                country code, scene (login, register, sms, payment). $bindUid wins over "uid".
      */
     public function issueServerToken(
         string $action,
         ?string $bindingIp = null,
         ?int $ttl = null,
         ?int $maxUses = null,
-        ?string $bindUid = null
+        ?string $bindUid = null,
+        array $identity = []
     ): IssueResult {
         if ($action === '') {
             return new IssueResult(false, error: 'invalid_action', message: 'action is required');
@@ -449,6 +478,7 @@ class Client
         if ($ttl !== null)                            $body['ttl'] = $ttl;
         if ($maxUses !== null)                        $body['max_uses'] = $maxUses;
         if ($bindUid !== null && $bindUid !== '')     $body['bind_uid'] = $bindUid;
+        $body += self::identityFields($identity);
 
         $url = $this->issueUrl ?? self::ISSUE_API_URL;
         $response = $this->request($url, $body);

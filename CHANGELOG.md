@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.3.0] - 2026-12-29
+
+### Added
+- End-user identity: `issueServerToken()` and `validate()` take an optional `$identity` array (`uid`, `account`, `email`, `phone`, `scene`).
+- `ValidateResult::getBinding()`, `getBindingMatch()` and `hasBindingMismatch()`: the identity bound at issue and whether it is the same user.
+
 ## [1.2.10] - 2026-11-29
 
 ### Fixed

@@ -49,7 +49,7 @@ Crea una instancia del cliente.
 - `$appSecret` - App Secret (del panel)
 - `$timeout` - Tiempo de espera de la petición en segundos (por defecto: 5)
 
-### `Client::validate(string $token, bool $keepToken = false, ?string $clientIp = null): ValidateResult`
+### `Client::validate(string $token, bool $keepToken = false, ?string $clientIp = null, array $identity = []): ValidateResult`
 
 Valida un token.
 
@@ -110,7 +110,7 @@ if ($result->isValid() && $result->getUid() !== $expectedUserId) {
 }
 ```
 
-### `Client::issueServerToken(string $action, ?string $bindingIp = null, ?int $ttl = null, ?int $maxUses = null, ?string $bindUid = null): IssueResult`
+### `Client::issueServerToken(string $action, ?string $bindingIp = null, ?int $ttl = null, ?int $maxUses = null, ?string $bindUid = null, array $identity = []): IssueResult`
 
 Emite un server token `sct_` de un solo uso. Pasa el token devuelto al SDK del
 navegador mediante la prop `serverToken`: es de un solo uso, está limitado a una acción
@@ -138,6 +138,23 @@ return ['server_token' => $issue->getToken()];   // hand to browser
 | `getIssuedAt()` | ?int | Marca de tiempo Unix (segundos) |
 | `getError()` | ?string | Código de error |
 | `getMessage()` | ?string | Mensaje de error legible |
+
+### Identidad del usuario final
+
+Si tu servidor sabe quién es el usuario, envía el ID de usuario, el nombre de acceso, el correo, el teléfono (con prefijo de país) y la escena (`login`, `register`, `sms`, `payment`). Así los límites, las listas y las reglas funcionan por usuario y no solo por IP. Todos los campos son opcionales; no pases valores comunicados por el navegador o la app.
+
+```php
+$user = ['uid' => $u->id, 'account' => $u->login, 'email' => $u->email, 'phone' => $u->phone, 'scene' => 'login'];
+
+$issue  = $client->issueServerToken('login', $ip, identity: $user);
+$result = $client->validate($token, false, $ip, $user);
+
+if (!$result->isValid() || $result->hasBindingMismatch()) {
+    // reject
+}
+```
+
+Una diferencia no invalida el token. Rechaza tú mismo la solicitud si otro usuario no debe poder usarlo.
 
 ### `Client::moderationCheck(array $input, ?string $userId = null): ModerationResult`
 

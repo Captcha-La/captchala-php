@@ -49,7 +49,7 @@ Erstellt eine Client-Instanz.
 - `$appSecret` - App Secret (aus dem Dashboard)
 - `$timeout` - Timeout der Anfrage in Sekunden (Standard: 5)
 
-### `Client::validate(string $token, bool $keepToken = false, ?string $clientIp = null): ValidateResult`
+### `Client::validate(string $token, bool $keepToken = false, ?string $clientIp = null, array $identity = []): ValidateResult`
 
 Validiert ein Token.
 
@@ -110,7 +110,7 @@ if ($result->isValid() && $result->getUid() !== $expectedUserId) {
 }
 ```
 
-### `Client::issueServerToken(string $action, ?string $bindingIp = null, ?int $ttl = null, ?int $maxUses = null, ?string $bindUid = null): IssueResult`
+### `Client::issueServerToken(string $action, ?string $bindingIp = null, ?int $ttl = null, ?int $maxUses = null, ?string $bindUid = null, array $identity = []): IssueResult`
 
 Stellt ein einmalig nutzbares `sct_`-server token aus. Übergeben Sie das zurückgegebene Token über
 die Prop `serverToken` an das Browser-SDK: einmalig verwendbar, auf eine Aktion beschränkt und
@@ -138,6 +138,23 @@ return ['server_token' => $issue->getToken()];   // hand to browser
 | `getIssuedAt()` | ?int | Unix-Zeitstempel (Sekunden) |
 | `getError()` | ?string | Fehlercode |
 | `getMessage()` | ?string | Lesbare Fehlermeldung |
+
+### Identität des Endnutzers
+
+Wenn Ihr Server weiß, wer der Nutzer ist, senden Sie Nutzer-ID, Anmeldename, E-Mail, Telefonnummer (mit Landesvorwahl) und Szene (`login`, `register`, `sms`, `payment`). Limits, Listen und Regeln wirken dann pro Nutzer und nicht nur pro IP. Alle Felder sind optional; übergeben Sie keine Werte, die Browser oder App melden.
+
+```php
+$user = ['uid' => $u->id, 'account' => $u->login, 'email' => $u->email, 'phone' => $u->phone, 'scene' => 'login'];
+
+$issue  = $client->issueServerToken('login', $ip, identity: $user);
+$result = $client->validate($token, false, $ip, $user);
+
+if (!$result->isValid() || $result->hasBindingMismatch()) {
+    // reject
+}
+```
+
+Eine Abweichung macht das Token nicht ungültig. Lehnen Sie die Anfrage selbst ab, wenn ein anderer Nutzer es nicht verwenden darf.
 
 ### `Client::moderationCheck(array $input, ?string $userId = null): ModerationResult`
 
