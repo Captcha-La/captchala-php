@@ -145,6 +145,26 @@ if (!$result->isValid() || $result->hasBindingMismatch()) {
 
 不一致不会让 token 失效。如果 token 不能被其他用户使用，请自行拒绝请求。
 
+### 保护关键动作（反欺诈）
+
+在注册、登录、下单或评论时问一次，得到建议：`allow`（放行）、`challenge`（再验证一次）或 `deny`（拒绝）。页面用 `BotSignal.getToken('signup')` 取凭证，只能用一次。应用需要先开启反欺诈。
+
+```php
+$risk = $client->risk($_POST['bot_token'] ?? '', 'signup', [
+    'ip' => $_SERVER['REMOTE_ADDR'],
+    'user' => ['id' => '1042', 'email' => 'jane@example.com'],
+]);
+$recommendation = $risk->recommendationOr('allow'); // 没有得到回答时使用；付款类动作可以选 challenge
+
+// 之后：回报结果，以及删除某个用户的存储内容
+if ($risk->getEventId() !== null) $client->outcome($risk->getEventId(), 'succeeded');
+$client->eraseUser(['id' => '1042']);
+```
+
+- `Client::risk()`：`ip` 是你的服务器看到的访客 IP（建议传）。`scene`、`device`、`user` 可选。
+- `Client::outcome()` / `Client::userOutcome()`：`succeeded`、`failed`、`confirmed`、`paid`、`refunded`、`chargeback`、`fraud` 或 `legitimate`。回报后，后面的结果会更准。
+- `Client::eraseUser()`：删除你所有应用中关于此人的全部存储内容，通常几分钟完成。
+
 ### `Client::moderationCheck(array $input, ?string $userId = null): ModerationResult`
 
 多模态内容审核。`$input` 是 `{type, ...}` 数组, OpenAI 兼容格式 — 文本和 image_url

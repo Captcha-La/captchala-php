@@ -156,6 +156,26 @@ if (!$result->isValid() || $result->hasBindingMismatch()) {
 
 Uma divergência não invalida o token. Rejeite você mesmo a requisição se outro usuário não puder usá-lo.
 
+### Proteger ações importantes (prevenção a fraudes)
+
+Pergunte uma vez, no cadastro, login, compra ou comentário, e receba uma recomendação: `allow` (permitir), `challenge` (pedir mais uma prova) ou `deny` (recusar). A página obtém o token com `BotSignal.getToken('signup')`; ele vale uma única vez. A prevenção a fraudes precisa estar ativada no aplicativo.
+
+```php
+$risk = $client->risk($_POST['bot_token'] ?? '', 'signup', [
+    'ip' => $_SERVER['REMOTE_ADDR'],
+    'user' => ['id' => '1042', 'email' => 'jane@example.com'],
+]);
+$recommendation = $risk->recommendationOr('allow'); // usado quando não há resposta; para pagamentos, você pode escolher challenge
+
+// depois: informar o resultado e apagar o que está guardado sobre um usuário
+if ($risk->getEventId() !== null) $client->outcome($risk->getEventId(), 'succeeded');
+$client->eraseUser(['id' => '1042']);
+```
+
+- `Client::risk()`: `ip` é o IP do visitante visto pelo seu servidor (recomendado). `scene`, `device` e `user` são opcionais.
+- `Client::outcome()` / `Client::userOutcome()`: `succeeded`, `failed`, `confirmed`, `paid`, `refunded`, `chargeback`, `fraud` ou `legitimate`. Melhora as respostas seguintes.
+- `Client::eraseUser()`: apaga tudo o que está guardado sobre uma pessoa em todos os seus aplicativos, normalmente em alguns minutos.
+
 ### `Client::moderationCheck(array $input, ?string $userId = null): ModerationResult`
 
 Moderação de conteúdo multimodal. `$input` é uma lista de itens `{type, ...}` no

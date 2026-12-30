@@ -156,6 +156,26 @@ if (!$result->isValid() || $result->hasBindingMismatch()) {
 
 A mismatch does not make the token invalid. Reject the request yourself if a token must not be used by another user.
 
+### Protect key actions (Fraud Prevention)
+
+Ask once, at sign-up, login, checkout or a comment, and get a recommendation: `allow`, `challenge` or `deny`. The page gets the token with `BotSignal.getToken('signup')`; it works once. Fraud Prevention must be enabled for the app.
+
+```php
+$risk = $client->risk($_POST['bot_token'] ?? '', 'signup', [
+    'ip' => $_SERVER['REMOTE_ADDR'],
+    'user' => ['id' => '1042', 'email' => 'jane@example.com'],
+]);
+$recommendation = $risk->recommendationOr('allow'); // used when there is no answer; choose challenge for payments
+
+// later: what became of it, and deleting what is stored about a user
+if ($risk->getEventId() !== null) $client->outcome($risk->getEventId(), 'succeeded');
+$client->eraseUser(['id' => '1042']);
+```
+
+- `Client::risk()`: `ip` is the visitor's IP as your server sees it (recommended). `scene`, `device` and `user` are optional.
+- `Client::outcome()` / `Client::userOutcome()`: `succeeded`, `failed`, `confirmed`, `paid`, `refunded`, `chargeback`, `fraud` or `legitimate`. It makes later answers better.
+- `Client::eraseUser()`: deletes everything stored about one person in all your apps, usually within minutes.
+
 ### `Client::moderationCheck(array $input, ?string $userId = null): ModerationResult`
 
 Multi-modal content moderation. `$input` is a list of `{type, ...}` items in

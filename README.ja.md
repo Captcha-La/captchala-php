@@ -156,6 +156,26 @@ if (!$result->isValid() || $result->hasBindingMismatch()) {
 
 一致しなくてもトークンは無効になりません。別のユーザーに使わせてはいけない場合は、自分でリクエストを拒否してください。
 
+### 重要な操作を保護する（不正防止）
+
+登録、ログイン、注文、コメントの時点で一度問い合わせると、推奨が返ります：`allow`（許可）、`challenge`（追加の確認）、`deny`（拒否）。トークンはページ側で `BotSignal.getToken('signup')` から取得し、1 回だけ使えます。アプリで不正防止を有効にしておく必要があります。
+
+```php
+$risk = $client->risk($_POST['bot_token'] ?? '', 'signup', [
+    'ip' => $_SERVER['REMOTE_ADDR'],
+    'user' => ['id' => '1042', 'email' => 'jane@example.com'],
+]);
+$recommendation = $risk->recommendationOr('allow'); // 応答がない場合の値。支払いでは challenge を選べます
+
+// 後から：結果の報告と、ユーザーの保存データの削除
+if ($risk->getEventId() !== null) $client->outcome($risk->getEventId(), 'succeeded');
+$client->eraseUser(['id' => '1042']);
+```
+
+- `Client::risk()`：`ip` はサーバーから見た訪問者の IP です（推奨）。`scene`、`device`、`user` は任意です。
+- `Client::outcome()` / `Client::userOutcome()`：`succeeded`、`failed`、`confirmed`、`paid`、`refunded`、`chargeback`、`fraud`、`legitimate` のいずれか。以後の判定が良くなります。
+- `Client::eraseUser()`：すべてのアプリから、その人について保存した内容を削除します。通常は数分で完了します。
+
 ### `Client::moderationCheck(array $input, ?string $userId = null): ModerationResult`
 
 マルチモーダルなコンテンツモデレーションです。`$input` は OpenAI 互換形式の

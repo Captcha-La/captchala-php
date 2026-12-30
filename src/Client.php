@@ -35,6 +35,9 @@ class Client
     public const ISSUE_API_URL = 'https://verify.captcha.la/v1/server/challenge/issue';
     public const MODERATION_CHECK_URL = 'https://verify.captcha.la/v1/moderation/check';
     public const MODERATION_TEXT_URL = 'https://verify.captcha.la/v1/moderation/text';
+    public const RISK_URL = 'https://verify.captcha.la/v1/bot/risk';
+    public const OUTCOME_URL = 'https://verify.captcha.la/v1/bot/outcome';
+    public const ERASE_USER_URL = 'https://verify.captcha.la/v1/bot/user/erase';
 
     // Token prefixes
     public const PREFIX_MAIN = 'pt_';        // Main API token
@@ -700,5 +703,103 @@ class Client
         }
 
         return [$status, $response];
+    }
+
+    /**
+     * Ask what to do with a key action such as a sign-up or an order.
+     *
+     * $token comes from BotSignal.getToken($action) in the page and works once. Never throws: when
+     * there is no answer isOk() is false, and recommendationOr() gives the value you choose for that case.
+     *
+     * ```php
+     * $risk = $client->risk($_POST['bot_token'] ?? '', 'signup', ['ip' => $_SERVER['REMOTE_ADDR']]);
+     * switch ($risk->recommendationOr('allow')) { ... } // allow | challenge | deny
+     * ```
+     *
+     * @param array{ip?: string, scene?: string, device?: string, user?: array{id?: string|int, email?: string, phone?: string, country?: string}} $options
+     *        ip: the visitor's IP as your server sees it (recommended). scene: signup, login, reset_password, send_sms,
+     *        send_email, checkout, coupon, comment or custom. device: your own ID of the device. user: your end user;
+     *        phone in international format, or a local number together with country (two letters).
+     */
+    public function risk(string $token, string $action, array $options = []): RiskResult
+    {
+        if ($action === '') {
+            return new RiskResult([], 'invalid_action');
+        }
+        $body = ['token' => $token, 'action' => $action];
+        foreach (['ip', 'scene', 'device'] as $k) {
+            if (isset($options[$k]) && $options[$k] !== '') $body[$k] = (string) $options[$k];
+        }
+        $user = self::riskUser((array) ($options['user'] ?? []));
+        if ($user !== []) $body['user'] = $user;
+        [$data, $error] = $this->fraudRequest(self::RISK_URL, $body);
+        if ($error === null && !in_array($data['recommendation'] ?? null, ['allow', 'challenge', 'deny'], true)) {
+            $error = 'invalid_response';
+        }
+        return new RiskResult($data, $error);
+    }
+
+    /**
+     * Report what became of an action, which makes later answers better.
+     *
+     * @param string $eventId RiskResult::getEventId()
+     * @param string $outcome succeeded, failed, confirmed, paid, refunded, chargeback, fraud or legitimate
+     * @return string|null null when it was accepted, otherwise the error code
+     */
+    public function outcome(string $eventId, string $outcome): ?string
+    {
+        if ($eventId === '' || $outcome === '') return 'invalid_outcome';
+        return $this->fraudRequest(self::OUTCOME_URL, ['event_id' => $eventId, 'outcome' => $outcome])[1];
+    }
+
+    /**
+     * Mark an end user instead of one action.
+     *
+     * @param array{id?: string|int, email?: string, phone?: string, country?: string} $user
+     * @param string $outcome fraud or legitimate
+     * @return string|null null when it was accepted, otherwise the error code
+     */
+    public function userOutcome(array $user, string $outcome): ?string
+    {
+        $user = self::riskUser($user);
+        if ($user === [] || $outcome === '') return 'invalid_user';
+        return $this->fraudRequest(self::OUTCOME_URL, ['user' => $user, 'outcome' => $outcome])[1];
+    }
+
+    /**
+     * Delete everything stored about one end user in all your apps. It usually takes a few minutes.
+     *
+     * @param array{id?: string|int, email?: string, phone?: string, country?: string} $user
+     * @return string|null null when it was accepted, otherwise the error code
+     */
+    public function eraseUser(array $user): ?string
+    {
+        $user = self::riskUser($user);
+        if (array_diff_key($user, ['country' => 1]) === []) return 'invalid_user';
+        return $this->fraudRequest(self::ERASE_USER_URL, ['user' => $user])[1];
+    }
+
+    private static function riskUser(array $user): array
+    {
+        $out = [];
+        foreach (['id', 'email', 'phone', 'country'] as $k) {
+            if (isset($user[$k]) && is_scalar($user[$k]) && (string) $user[$k] !== '') $out[$k] = (string) $user[$k];
+        }
+        return $out;
+    }
+
+    /**
+     * Fraud Prevention endpoints answer without the {code, msg, data} envelope: an "error" field means refused.
+     *
+     * @return array{0: array, 1: string|null} answer, error code
+     */
+    private function fraudRequest(string $url, array $body): array
+    {
+        $r = $this->request($url, $body);
+        if (!is_array($r)) return [[], 'request_failed'];
+        // decodeResponse() marks a non-2xx answer with code -1
+        if (isset($r['error']) && is_string($r['error']) && $r['error'] !== '') return [[], $r['error']];
+        if (($r['code'] ?? 0) !== 0) return [[], is_string($r['msg'] ?? null) && $r['msg'] !== '' ? $r['msg'] : 'request_failed'];
+        return [$r, null];
     }
 }
